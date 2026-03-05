@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ERC-3525 Silver Simulator (No Overlap Holdings)</title>
+  <style>
+    body{font-family:Arial,sans-serif;background:#f5f7f9;padding:36px;color:#111;}
+    h2{margin:0 0 10px 0;}
+    p{margin:0 0 16px 0;line-height:1.45;}
+    .topbar{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:12px 0 14px 0;}
+    .pill{background:#fff;border:1px solid #ddd;border-radius:999px;padding:8px 12px;font-size:13px;}
+    .pill strong{font-weight:800;}
+    .legend{display:flex;gap:10px;flex-wrap:wrap;margin:6px 0 16px 0;}
+    .owner-pill{display:inline-flex;align-items:center;gap:8px;font-size:12px;border:1px solid #ddd;padding:6px 10px;border-radius:999px;background:#fff;}
+    .dot{width:10px;height:10px;border-radius:999px;display:inline-block;background:#777;}
+
+    .layout{display:grid;grid-template-columns: 1.35fr 1fr;gap:18px;align-items:start;}
+    .left{display:flex;flex-direction:column;gap:14px;}
+    .right{display:flex;flex-direction:column;gap:14px;}
+    .card{background:#fff;border:1px solid #ddd;border-radius:12px;padding:14px;box-shadow:0 1px 0 rgba(0,0,0,0.03);}
+    .card h3{margin:0 0 8px 0;font-size:16px;}
+    .sub{margin:0 0 10px 0;color:#444;font-size:13px;line-height:1.4;}
+    .mini{font-size:12px;color:#555;}
+    .muted{color:#666;}
+    .nowrap{white-space:nowrap;}
+
+    .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px;}
+    input, select{padding:10px 10px;border-radius:10px;border:1px solid #ccc;background:#fff;}
+    input{width:180px;}
+    button{padding:10px 14px;background:#2a7cff;border:none;color:#fff;border-radius:10px;cursor:pointer;font-weight:900;}
+    button:hover{background:#1d5ed9;}
+    button.secondary{background:#fff;border:1px solid #ccc;color:#111;font-weight:800;}
+    button.secondary:hover{background:#f3f3f3;}
+    button.danger{background:#fff;border:1px solid #d33;color:#b10000;}
+    button.danger:hover{background:#fff0f0;}
+
+    .split{display:grid;grid-template-columns: 1fr 1fr; gap:12px;}
+    .field{display:flex;flex-direction:column;gap:6px;}
+    .field label{font-size:12px;color:#555;}
+
+    .slotsWrap{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start;}
+    .slot{border:2px solid #ddd;padding:14px;border-radius:12px;width:420px;background:#fff;box-shadow:0 1px 0 rgba(0,0,0,0.03);}
+    .slot-title{display:flex;justify-content:space-between;gap:10px;align-items:baseline;margin-bottom:8px;font-weight:900;}
+    .slot-sub{font-size:12px;color:#555;font-weight:400;}
+
+    .barCard{border:1px solid #e5e5e5;border-radius:12px;padding:12px;margin-top:10px;background:#fff;}
+    .barHead{display:flex;justify-content:space-between;gap:10px;align-items:center;margin-bottom:10px;}
+    .barHead .title{font-weight:900;}
+    .barHead .meta{font-size:12px;color:#555;font-weight:400;}
+    .barActions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+    .tag{display:inline-flex;align-items:center;gap:8px;font-size:12px;border:1px solid #ddd;padding:6px 10px;border-radius:999px;background:#fff;}
+
+    .token{border:1px solid #ccc;padding:10px;margin-top:10px;border-radius:10px;cursor:pointer;transition:all .12s ease;user-select:none;}
+    .token:hover{background:#eef6ff;border-color:#aacbff;}
+    .token.selected{border:2px solid #2a7cff;background:#eef6ff;}
+    .token.disabled{opacity:.45;cursor:not-allowed;background:#fafafa;border-color:#e2e2e2;}
+    .token.disabled:hover{background:#fafafa;border-color:#e2e2e2;}
+    .meta{font-size:12px;color:#444;margin-top:4px;line-height:1.35;}
+    .value{font-weight:900;color:#2a7cff;}
+    .token-owner-pill{display:inline-flex;align-items:center;gap:8px;font-size:12px;border:1px solid #ddd;padding:6px 10px;border-radius:999px;background:#fff;margin-top:6px;}
+
+    .tiny-btn{padding:7px 10px;border-radius:10px;border:1px solid #ccc;background:#fff;cursor:pointer;font-size:12px;font-weight:900;}
+    .tiny-btn:hover{background:#f3f3f3;}
+    .tiny-btn.danger{border-color:#d33;color:#b10000;}
+    .tiny-btn.danger:hover{background:#fff0f0;}
+
+    .log{background:#fff;padding:14px;border-radius:12px;border:1px solid #ddd;line-height:1.45;}
+    .ok{color:#0a7a2f;font-weight:900;}
+    .bad{color:#b10000;font-weight:900;}
+
+    /* Diagram */
+    .bar-block{margin-top:12px;padding-top:12px;border-top:1px dashed #ddd;}
+    .bar-title{display:flex;justify-content:space-between;gap:10px;align-items:baseline;font-weight:900;}
+    .bar-meta{color:#555;font-size:12px;font-weight:400;}
+    .unit-grid{display:grid;gap:6px;margin-top:10px;}
+    .unit{height:18px;border-radius:6px;border:1px solid #ddd;background:#f3f3f3;position:relative;overflow:hidden;}
+    .unit .stripe{position:absolute;inset:0;opacity:.9;}
+    .unit-label{margin-top:10px;display:flex;justify-content:space-between;gap:10px;font-size:12px;color:#555;}
+
+    /* Admin allocation rows */
+    .alloc-rows{display:flex;flex-direction:column;gap:10px;margin-top:10px;}
+    .alloc-row{display:grid;grid-template-columns: 1.2fr 1fr auto;gap:10px;align-items:end;background:#fafafa;border:1px solid #e7e7e7;padding:10px;border-radius:12px;}
+    .alloc-row label{font-size:12px;color:#555;}
+    .alloc-row .cell{display:flex;flex-direction:column;gap:6px;}
+    .alloc-summary{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:10px;}
+    .alloc-summary .pill2{background:#fff;border:1px solid #ddd;border-radius:999px;padding:8px 12px;font-size:12px;}
+    .alloc-summary .pill2 strong{font-weight:900;}
+
+    table{width:100%;border-collapse:collapse;font-size:12px;}
+    th, td{border-bottom:1px solid #eee;padding:6px 6px;text-align:left;vertical-align:top;}
+    th{font-weight:900;color:#333;background:#fafafa;}
+
+    /* ✅ NO-OVERLAP FIX: right card is a grid (diagram + holdings side-by-side) */
+    .rightGrid{
+      display:grid;
+      grid-template-columns: 1fr 420px;
+      gap:14px;
+      align-items:start;
+    }
+    .holdingsPanel{
+      background:#fff;
+      border:1px solid #ddd;
+      border-radius:12px;
+      padding:10px;
+      box-shadow:0 1px 0 rgba(0,0,0,.03);
+      max-height: 560px;
+      overflow:auto;
+    }
+    @media (max-width: 1100px){
+      .layout{grid-template-columns:1fr;}
+      .rightGrid{grid-template-columns:1fr;}
+      .holdingsPanel{max-height:none;}
+      .slot{width:100%;}
+    }
+  </style>
+</head>
+
+<body>
+
+  <h2>ERC-3525 Silver Tokenisation Simulator</h2>
+  <p>
+    <strong>Slot</strong> = bar category • <strong>TokenID</strong> = ownership container • <strong>Value</strong> = fractional claim (g).<br>
+    <span class="bad">Rule:</span> value transfers are only allowed <strong>within the same Slot</strong>.<br>
+    <span class="ok">Metadata:</span> each TokenID stores the bar’s <strong>serial number</strong> as metadata.
+  </p>
+
+  <div class="topbar">
+    <div class="pill"><strong>Slot</strong> = fungible group (1kg vs 500g)</div>
+    <div class="pill"><strong>TokenID</strong> = ownership container</div>
+    <div class="pill"><strong>Partial bars</strong> supported</div>
+    <div class="pill"><strong>Diagram</strong>: grey = unallocated units</div>
+  </div>
+
+  <div class="legend" id="legend"></div>
+
+  <div class="layout">
+    <div class="left">
+
+      <div class="card">
+        <h3>Admin Panel</h3>
+        <p class="sub">
+          Add customers, create bars, and allocate ownership as multiple TokenIDs.
+          You can leave a bar partially unallocated, then continue allocating later.
+        </p>
+
+        <div class="split">
+          <div class="field">
+            <label>Add customer name</label>
+            <input id="newCustomerName" placeholder="e.g., Customer C" />
+          </div>
+          <div class="field">
+            <label>&nbsp;</label>
+            <button class="secondary" type="button" id="btnAddCustomer">Add Customer</button>
+          </div>
+        </div>
+
+        <div class="split" style="margin-top:12px;">
+          <div class="field">
+            <label>Bar type (slot)</label>
+            <select id="barSlot">
+              <option value="1000">Slot #1000 — 1kg bar</option>
+              <option value="0500">Slot #0500 — 500g bar</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label>Serial number (metadata)</label>
+            <input id="barSerial" placeholder="e.g., Serial Bar #002" />
+          </div>
+        </div>
+
+        <div class="alloc-rows" id="allocRows"></div>
+
+        <div class="row">
+          <button class="secondary" type="button" id="btnAddAllocRow">+ Add Owner Row</button>
+          <button class="secondary" type="button" id="btnClearAllocRows">Clear Rows</button>
+        </div>
+
+        <div class="alloc-summary" id="allocSummary"></div>
+
+        <div class="row" style="margin-top:12px;">
+          <button type="button" id="btnCreateBar">Create Bar (with allocations)</button>
+          <button class="secondary" type="button" id="btnReset">Reset demo</button>
+          <span class="mini">You can create a bar even if not fully allocated.</span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Token List (Grouped by Bar)</h3>
+        <p class="sub">
+          Click TokenIDs to select (max 2 at a time) for transfers or owner reassignment.
+          Partially allocated bars can be further allocated using “Allocate More” on the bar.
+        </p>
+
+        <div class="slotsWrap" id="slotsWrap"></div>
+
+        <div class="row">
+          <div><strong>Transfer amount (g):</strong></div>
+          <input id="amount" type="number" min="1" value="100" />
+          <button type="button" id="btnTransfer">Transfer Value</button>
+          <button class="secondary" type="button" id="btnResetSel">Reset selection</button>
+        </div>
+
+        <div class="row">
+          <div><strong>Change owner of selected TokenID:</strong></div>
+          <select id="ownerSelect"></select>
+          <button class="secondary" type="button" id="btnAssignOwner">Assign Owner</button>
+          <span class="mini">(Select exactly 1 TokenID.)</span>
+        </div>
+
+        <div class="log" id="log"></div>
+      </div>
+    </div>
+
+    <div class="right">
+      <div class="card">
+        <div class="rightGrid">
+          <div>
+            <h3>Physical Bar Unit Diagram</h3>
+            <p class="sub">
+              Uses <strong>100g per unit</strong>: 1kg = 10 units, 500g = 5 units.
+              <strong>Grey units</strong> = unallocated.
+            </p>
+            <div id="diagramRoot"></div>
+          </div>
+
+          <div class="holdingsPanel">
+            <h3 style="margin:0 0 8px 0;font-size:16px;">Customer Holdings (by TokenID)</h3>
+            <div class="mini muted" style="margin-bottom:8px;">
+              Columns: TokenID • Slot • Value • Metadata (Serial) • Owner
+            </div>
+            <div id="holdingsTable"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+  const UNIT_G = 100;
+  const SLOT_TOTAL_G = { "1000": 1000, "0500": 500 };
+  const COLOR_POOL = ["#1f77b4","#ff7f0e","#2ca02c","#d62728","#9467bd","#8c564b","#e377c2","#7f7f7f","#bcbd22","#17becf"];
+  const UNALLOC_COLOR = "#d9d9d9";
+
+  let owners = [];
+  let bars = [];
+  let tokens = new Map();
+  let selected = [];
+  let lockedSlot = null;
+
+  let allocRows = [];
+  let allocRowCounter = 1;
+
+  const $ = (id)=>document.getElementById(id);
+  const setLog = (html)=> { $("log").innerHTML = html; };
+  const ownerByKey = (k)=> owners.find(o=>o.key===k) || {name:"Unknown",color:"#bbb"};
+  const ownerLabel = (k)=> ownerByKey(k).name;
+
+  function nextOwnerKey(){
+    const used = new Set(owners.map(o=>o.key));
+    for(let i=0;i<26;i++){
+      const k = String.fromCharCode("A".charCodeAt(0)+i);
+      if(!used.has(k)) return k;
+    }
+    return "Z";
+  }
+  function nextTokenId(){
+    let max = 0;
+    for(const t of tokens.values()){
+      const n = parseInt(t.tokenId, 10);
+      if(Number.isFinite(n)) max = Math.max(max, n);
+    }
+    return String(max + 1).padStart(3, "0");
+  }
+  function nextBarId(){
+    return "BAR_" + String(bars.length + 1).padStart(4, "0");
+  }
+
+  function totalAllocatedForBar(bar){
+    const tokenObjs = (bar.tokenIds||[]).map(id=>tokens.get(id)).filter(Boolean);
+    return tokenObjs.reduce((s,t)=>s+(t.value||0),0);
+  }
+  function unallocatedForBar(bar){
+    const total = SLOT_TOTAL_G[bar.slot] || 0;
+    return Math.max(0, total - totalAllocatedForBar(bar));
+  }
+  function cleanupBars(){
+    bars = bars
+      .map(b => ({...b, tokenIds: (b.tokenIds||[]).filter(id => tokens.has(id))}))
+      .filter(b => (b.tokenIds||[]).length > 0);
+  }
+
+  function renderLegend(){
+    $("legend").innerHTML = owners.map(o => `
+      <span class="owner-pill">
+        <span class="dot" style="background:${o.color}"></span>
+        <strong>${o.name}</strong>
+      </span>
+    `).join("");
+  }
+  function renderOwnerDropdowns(){
+    const opts = owners.map(o => `<option value="${o.key}">${o.name}</option>`).join("");
+    $("ownerSelect").innerHTML = opts;
+  }
+
+  function renderHoldingsTable(){
+    const all = Array.from(tokens.values()).map(t => ({
+      ownerName: ownerLabel(t.ownerKey),
+      tokenId: t.tokenId,
+      slot: t.slot,
+      value: t.value,
+      serial: t.serial
+    })).sort((a,b)=>{
+      if(a.ownerName !== b.ownerName) return a.ownerName.localeCompare(b.ownerName);
+      if(a.slot !== b.slot) return a.slot.localeCompare(b.slot);
+      return a.tokenId.localeCompare(b.tokenId);
+    });
+
+    if(all.length === 0){
+      $("holdingsTable").innerHTML = `<div class="mini muted">No TokenIDs yet.</div>`;
+      return;
+    }
+
+    const totals = {};
+    all.forEach(r => { totals[r.ownerName] = (totals[r.ownerName]||0) + (r.value||0); });
+
+    const rowsHtml = all.map(r => `
+      <tr>
+        <td class="nowrap"><strong>#${r.tokenId}</strong></td>
+        <td class="nowrap">#${r.slot}</td>
+        <td class="nowrap"><strong>${r.value}g</strong></td>
+        <td>${r.serial}</td>
+        <td class="nowrap">${r.ownerName}</td>
+      </tr>
+    `).join("");
+
+    const totalsHtml = Object.keys(totals).sort().map(name =>
+      `<span class="tag"><strong>${name}:</strong> ${totals[name]}g</span>`
+    ).join(" ");
+
+    $("holdingsTable").innerHTML = `
+      <table>
+        <thead>
+          <tr>
+            <th>TokenID</th>
+            <th>Slot</th>
+            <th>Value</th>
+            <th>Metadata (Serial)</th>
+            <th>Owner</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+      <div class="row" style="margin-top:10px;justify-content:flex-start;">
+        ${totalsHtml}
+      </div>
+    `;
+  }
+
+  function ensureAtLeastOneAllocRow(){
+    if(allocRows.length === 0){
+      allocRows.push({ rowId: String(allocRowCounter++), ownerKey: owners[0]?.key || "A", value: 300 });
+    }
+  }
+  function renderAllocRows(){
+    ensureAtLeastOneAllocRow();
+
+    $("allocRows").innerHTML = allocRows.map(r => `
+      <div class="alloc-row" data-rowid="${r.rowId}">
+        <div class="cell">
+          <label>Owner</label>
+          <select data-field="owner" data-rowid="${r.rowId}">
+            ${owners.map(o => `<option value="${o.key}" ${o.key===r.ownerKey ? "selected":""}>${o.name}</option>`).join("")}
+          </select>
+        </div>
+
+        <div class="cell">
+          <label>Value (g)</label>
+          <input data-field="value" data-rowid="${r.rowId}" type="number" min="0" value="${r.value}" />
+        </div>
+
+        <div class="cell">
+          <button class="tiny-btn danger" type="button" data-remove-row="1" data-rowid="${r.rowId}">
+            Remove
+          </button>
+        </div>
+      </div>
+    `).join("");
+
+    document.querySelectorAll('#allocRows select[data-field="owner"]').forEach(sel=>{
+      sel.addEventListener("change",()=>{
+        const rowId = sel.getAttribute("data-rowid");
+        const row = allocRows.find(x=>x.rowId===rowId);
+        if(row) row.ownerKey = sel.value;
+        renderAllocSummary();
+      });
+    });
+
+    document.querySelectorAll('#allocRows input[data-field="value"]').forEach(inp=>{
+      inp.addEventListener("input",()=>{
+        const rowId = inp.getAttribute("data-rowid");
+        const row = allocRows.find(x=>x.rowId===rowId);
+        const v = parseInt(inp.value,10);
+        row.value = Number.isFinite(v) ? Math.max(0,v) : 0;
+        renderAllocSummary();
+      });
+    });
+
+    document.querySelectorAll('#allocRows button[data-remove-row="1"]').forEach(btn=>{
+      btn.addEventListener("click",(e)=>{
+        e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+        const rowId = btn.getAttribute("data-rowid");
+        allocRows = allocRows.filter(x=>x.rowId!==rowId);
+        renderAllocRows();
+        renderAllocSummary();
+      }, true);
+    });
+
+    renderAllocSummary();
+  }
+
+  function renderAllocSummary(){
+    const slot = $("barSlot").value;
+    const total = SLOT_TOTAL_G[slot] || 0;
+    const allocated = allocRows.reduce((s,r)=> s + (Number.isFinite(r.value)? r.value:0), 0);
+    const remaining = Math.max(0, total - allocated);
+    const over = Math.max(0, allocated - total);
+
+    $("allocSummary").innerHTML = `
+      <span class="pill2"><strong>Bar total:</strong> ${total}g</span>
+      <span class="pill2"><strong>Allocated:</strong> ${allocated}g</span>
+      <span class="pill2"><strong>Unallocated:</strong> ${remaining}g</span>
+      ${over>0 ? `<span class="pill2" style="border-color:#d33;color:#b10000;"><strong>Over-allocated:</strong> ${over}g</span>` : ``}
+    `;
+  }
+
+  function renderTokens(){
+    const slotMeta = {
+      "1000": { title: "Slot #1000 — 1kg Bars", sub:"fungible within slot" },
+      "0500": { title: "Slot #0500 — 500g Bars", sub:"fungible within slot" }
+    };
+
+    const barsBySlot = { "1000": [], "0500": [] };
+    bars.forEach(b => { if(barsBySlot[b.slot]) barsBySlot[b.slot].push(b); });
+
+    $("slotsWrap").innerHTML = ["1000","0500"].map(slot => {
+      const barList = (barsBySlot[slot]||[]).slice().sort((a,b)=>(a.serial||"").localeCompare(b.serial||""));
+
+      const barsHtml = barList.map(bar => {
+        const tokenObjs = (bar.tokenIds||[]).map(id=>tokens.get(id)).filter(Boolean);
+
+        const allocated = totalAllocatedForBar(bar);
+        const unalloc = Math.max(0, (SLOT_TOTAL_G[bar.slot]||0) - allocated);
+
+        const tokenCards = tokenObjs.map(t => {
+          const o = ownerByKey(t.ownerKey);
+          const isSel = selected.includes(t.tokenId);
+          const disabled = lockedSlot && lockedSlot !== t.slot;
+          return `
+            <div class="token ${isSel?"selected":""} ${disabled?"disabled":""}"
+                 data-tokenid="${t.tokenId}" data-slot="${t.slot}">
+              <div><strong>TokenID#${t.tokenId}</strong></div>
+              <div class="meta">Owner: <strong>${o.name}</strong></div>
+              <div class="meta">Value: <span class="value">${t.value}g</span></div>
+              <div class="meta"><span class="muted">Metadata (Serial):</span> ${t.serial}</div>
+              <div class="token-owner-pill">
+                <span class="dot" style="background:${o.color}"></span>
+                <span>${o.name}</span>
+              </div>
+            </div>
+          `;
+        }).join("");
+
+        return `
+          <div class="barCard" data-barid="${bar.barId}">
+            <div class="barHead">
+              <div>
+                <div class="title">${bar.serial}</div>
+                <div class="meta">
+                  BarID: ${bar.barId} • Slot #${bar.slot} • Total ${SLOT_TOTAL_G[bar.slot]}g
+                </div>
+                <div class="row" style="margin-top:8px;">
+                  <span class="tag"><strong>Allocated:</strong> ${allocated}g</span>
+                  <span class="tag"><strong>Unallocated:</strong> ${unalloc}g</span>
+                </div>
+              </div>
+              <div class="barActions">
+                <button class="tiny-btn" type="button" data-allocate-more="1" data-barid="${bar.barId}">Allocate More</button>
+                <button class="tiny-btn danger" type="button" data-deletebar="1" data-barid="${bar.barId}">Delete Bar</button>
+              </div>
+            </div>
+            ${tokenCards || `<div class="mini">No TokenIDs</div>`}
+          </div>
+        `;
+      }).join("");
+
+      return `
+        <div class="slot" data-slot="${slot}">
+          <div class="slot-title">
+            <div>${slotMeta[slot].title}</div>
+            <div class="slot-sub">${slotMeta[slot].sub}</div>
+          </div>
+          ${barsHtml || `<div class="mini">No bars yet. Add a bar in Admin Panel.</div>`}
+        </div>
+      `;
+    }).join("");
+
+    wireTokenListHandlers();
+  }
+
+  function allocateUnitsForDiagram(bar){
+    const totalG = SLOT_TOTAL_G[bar.slot] || 0;
+    const totalUnits = Math.round(totalG / UNIT_G);
+
+    const linkedTokens = (bar.tokenIds||[]).map(id => tokens.get(id)).filter(Boolean);
+    const ownerToG = {};
+    linkedTokens.forEach(t => ownerToG[t.ownerKey] = (ownerToG[t.ownerKey]||0) + (t.value||0));
+
+    const ownerKeys = Object.keys(ownerToG).sort();
+    const units = [];
+    let used = 0;
+
+    ownerKeys.forEach(k => {
+      const u = Math.floor((ownerToG[k]||0) / UNIT_G);
+      for(let i=0;i<u;i++) units.push(k);
+      used += u;
+    });
+
+    const allocatedG = Object.values(ownerToG).reduce((a,b)=>a+b,0);
+    const allocatedUnits = Math.floor(allocatedG / UNIT_G);
+
+    const final = [];
+    for(let i=0;i<totalUnits;i++){
+      if(i < allocatedUnits){
+        final.push(units[i] ?? ownerKeys[0] ?? null);
+      } else {
+        final.push(null);
+      }
+    }
+    return final.slice(0, totalUnits);
+  }
+
+  function renderDiagram(){
+    const root = $("diagramRoot");
+    if(bars.length === 0){
+      root.innerHTML = `<div class="mini">No bars in diagram.</div>`;
+      return;
+    }
+
+    const order = { "1000": 1, "0500": 2 };
+    const list = bars.slice().sort((a,b)=>{
+      const oa = order[a.slot]||99, ob = order[b.slot]||99;
+      if(oa!==ob) return oa-ob;
+      return (a.serial||"").localeCompare(b.serial||"");
+    });
+
+    root.innerHTML = list.map(bar => {
+      const totalG = SLOT_TOTAL_G[bar.slot] || 0;
+      const totalUnits = Math.round(totalG / UNIT_G);
+
+      const units = allocateUnitsForDiagram(bar);
+      const tokenObjs = (bar.tokenIds||[]).map(id=>tokens.get(id)).filter(Boolean);
+
+      const ownerTotals = {};
+      tokenObjs.forEach(t => ownerTotals[t.ownerKey] = (ownerTotals[t.ownerKey]||0) + t.value);
+
+      const ownerSummary = Object.keys(ownerTotals).sort().map(k=>{
+        const o = ownerByKey(k);
+        return `${o.name}: ${ownerTotals[k]}g`;
+      }).join(" • ");
+
+      const allocatedG = Object.values(ownerTotals).reduce((a,b)=>a+b,0);
+      const unalloc = Math.max(0, totalG - allocatedG);
+
+      const cols = totalUnits;
+      const unitsHtml = units.map((k, idx)=>{
+        if(k === null){
+          return `<div class="unit" title="Unallocated unit (${UNIT_G}g)">
+            <div class="stripe" style="background:${UNALLOC_COLOR}"></div>
+          </div>`;
+        }
+        const o = ownerByKey(k);
+        return `<div class="unit" title="Unit ${idx+1}/${totalUnits} (${UNIT_G}g) — ${o.name}">
+          <div class="stripe" style="background:${o.color}"></div>
+        </div>`;
+      }).join("");
+
+      return `
+        <div class="bar-block">
+          <div class="bar-title">
+            <div>${bar.serial}</div>
+            <div class="bar-meta">${totalG}g • ${totalUnits} units</div>
+          </div>
+          <div class="mini"><span class="muted">Metadata (Serial):</span> ${bar.serial} • Linked TokenIDs: ${tokenObjs.map(t=>`#${t.tokenId}`).join(", ")}</div>
+          <div class="unit-grid" style="grid-template-columns: repeat(${cols}, 1fr);">${unitsHtml}</div>
+          <div class="unit-label">
+            <div>${ownerSummary || "No ownership mapped"}${unalloc>0 ? ` • Unallocated: ${unalloc}g` : ""}</div>
+            <div class="mini">BarID: ${bar.barId}</div>
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  function wireTokenListHandlers(){
+    document.querySelectorAll('button[data-deletebar="1"]').forEach(btn=>{
+      btn.addEventListener("click",(e)=>{
+        e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+        deleteBar(btn.getAttribute("data-barid"));
+      }, true);
+    });
+
+    document.querySelectorAll('button[data-allocate-more="1"]').forEach(btn=>{
+      btn.addEventListener("click",(e)=>{
+        e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+        openAllocateMore(btn.getAttribute("data-barid"));
+      }, true);
+    });
+
+    document.querySelectorAll(".token").forEach(el=>{
+      el.addEventListener("click",()=>{
+        if(el.classList.contains("disabled")) return;
+        toggleSelectToken(el.getAttribute("data-tokenid"), el.getAttribute("data-slot"));
+      });
+    });
+  }
+
+  function addCustomer(){
+    const name = ($("newCustomerName").value || "").trim();
+    if(!name) return alert("Enter a customer name.");
+    const key = nextOwnerKey();
+    const color = COLOR_POOL[owners.length % COLOR_POOL.length] || "#999";
+    owners.push({ key, name, color });
+    $("newCustomerName").value = "";
+    renderLegend(); renderOwnerDropdowns(); renderAllocRows(); renderTokens(); renderDiagram(); renderHoldingsTable();
+    setLog(`<span class="ok">Customer added</span>: ${name}`);
+  }
+
+  function addAllocRow(){
+    allocRows.push({ rowId: String(allocRowCounter++), ownerKey: owners[0]?.key || "A", value: 0 });
+    renderAllocRows();
+  }
+  function clearAllocRows(){
+    allocRows = [];
+    renderAllocRows();
+  }
+
+  function createBarWithAllocations(){
+    const slot = $("barSlot").value;
+    const totalG = SLOT_TOTAL_G[slot];
+    const serial = ($("barSerial").value || "").trim();
+    if(!serial) return alert("Enter a serial number.");
+
+    const cleanRows = allocRows
+      .map(r => ({...r, value: Number.isFinite(parseInt(r.value,10)) ? Math.max(0, parseInt(r.value,10)) : 0}))
+      .filter(r => r.value > 0);
+
+    const allocated = cleanRows.reduce((s,r)=>s+r.value,0);
+    if(cleanRows.length === 0) return alert("Add at least 1 owner row with a value > 0.");
+    if(allocated > totalG) return alert(`Over-allocated. Allocated ${allocated}g exceeds ${totalG}g.`);
+
+    const barId = nextBarId();
+    const tokenIds = [];
+    cleanRows.forEach(r=>{
+      const tokenId = nextTokenId();
+      tokens.set(tokenId, { tokenId, slot, value: r.value, serial, ownerKey: r.ownerKey, barId });
+      tokenIds.push(tokenId);
+    });
+    bars.push({ barId, slot, serial, tokenIds });
+
+    $("barSerial").value = "";
+    allocRows = [];
+    renderAllocRows();
+
+    selected = [];
+    lockedSlot = null;
+
+    renderAll();
+    setLog(`<span class="ok">Bar created</span>: ${serial}. Allocated ${allocated}g. Unallocated: ${totalG - allocated}g.`);
+  }
+
+  function openAllocateMore(barId){
+    const bar = bars.find(b=>b.barId===barId);
+    if(!bar) return alert("Bar not found.");
+    const remaining = unallocatedForBar(bar);
+    if(remaining <= 0) return alert("This bar is already fully allocated.");
+
+    const ownerKey = prompt(`Allocate more for "${bar.serial}"\nRemaining: ${remaining}g\n\nEnter owner key (e.g., A, B, C):`, owners[0]?.key || "A");
+    if(!ownerKey) return;
+    if(!owners.some(o=>o.key===ownerKey)) return alert("Owner key not found. Add the customer first.");
+
+    const amtStr = prompt(`Enter allocation amount (g). Remaining: ${remaining}g`, String(Math.min(remaining, 100)));
+    if(amtStr === null) return;
+    const amt = parseInt(amtStr,10);
+    if(!Number.isFinite(amt) || amt<=0) return alert("Enter a valid amount.");
+    if(amt > remaining) return alert("Amount exceeds remaining.");
+
+    const tokenId = nextTokenId();
+    tokens.set(tokenId, { tokenId, slot: bar.slot, value: amt, serial: bar.serial, ownerKey, barId: bar.barId });
+    bar.tokenIds.push(tokenId);
+
+    selected = [];
+    lockedSlot = null;
+
+    renderAll();
+    setLog(`<span class="ok">Allocated more</span>: TokenID#${tokenId} minted for ${ownerLabel(ownerKey)} with ${amt}g. Remaining: ${unallocatedForBar(bar)}g.`);
+  }
+
+  function deleteBar(barId){
+    const bar = bars.find(b=>b.barId===barId);
+    if(!bar) return alert("Bar not found.");
+    const ok = confirm(`Delete bar "${bar.serial}"?\n\nThis deletes all TokenIDs linked to the bar.`);
+    if(!ok) return;
+    (bar.tokenIds || []).forEach(id => tokens.delete(id));
+    bars = bars.filter(b => b.barId !== barId);
+    selected = []; lockedSlot = null;
+    renderAll();
+    setLog(`<span class="ok">Deleted</span>: ${bar.serial} and its TokenIDs.`);
+  }
+
+  function toggleSelectToken(tokenId, slot){
+    if(lockedSlot && lockedSlot !== slot) return;
+    if(selected.includes(tokenId)){
+      selected = selected.filter(x=>x!==tokenId);
+      if(selected.length === 0) lockedSlot = null;
+    } else {
+      if(selected.length === 0) lockedSlot = slot;
+      if(selected.length >= 2) return;
+      selected.push(tokenId);
+    }
+    renderTokens();
+    renderDiagram();
+    renderHoldingsTable();
+  }
+
+  function transferValue(){
+    if(selected.length !== 2) return alert("Select two TokenIDs first.");
+    const from = tokens.get(selected[0]);
+    const to = tokens.get(selected[1]);
+    if(!from || !to) return alert("Selected TokenID missing.");
+    if(from.slot !== to.slot){
+      alert("Transfer not allowed: must stay within the same Slot.");
+      selected = []; lockedSlot = null;
+      renderAll();
+      return;
+    }
+    const amount = parseInt($("amount").value, 10);
+    if(!Number.isFinite(amount) || amount <= 0) return alert("Enter a valid amount.");
+    if(amount > from.value) return alert("Not enough value in source.");
+    from.value -= amount;
+    to.value += amount;
+    tokens.set(from.tokenId, from);
+    tokens.set(to.tokenId, to);
+    selected = []; lockedSlot = null;
+    renderAll();
+    setLog(`<span class="ok">Transfer executed</span>: ${amount}g moved from TokenID#${from.tokenId} to TokenID#${to.tokenId}.`);
+  }
+
+  function assignOwner(){
+    if(selected.length !== 1) return alert("Select exactly one TokenID.");
+    const t = tokens.get(selected[0]);
+    if(!t) return alert("Token not found.");
+    const newOwner = $("ownerSelect").value;
+    t.ownerKey = newOwner;
+    tokens.set(t.tokenId, t);
+    selected = []; lockedSlot = null;
+    renderAll();
+    setLog(`<span class="ok">Owner updated</span>: TokenID#${t.tokenId} → ${ownerLabel(newOwner)}`);
+  }
+
+  function resetDemo(skipConfirm){
+    if(!skipConfirm){
+      const ok = confirm("Reset to the default demo?");
+      if(!ok) return;
+    }
+
+    owners = [
+      { key: "A", name: "Customer A", color: COLOR_POOL[0] },
+      { key: "B", name: "Customer B", color: COLOR_POOL[1] }
+    ];
+    bars = [];
+    tokens = new Map();
+    selected = [];
+    lockedSlot = null;
+
+    const bar1 = { barId: "BAR_0001", slot: "1000", serial: "Serial Bar #002" };
+    tokens.set("001", { tokenId:"001", slot:"1000", value:300, serial:bar1.serial, ownerKey:"A", barId:bar1.barId });
+    tokens.set("002", { tokenId:"002", slot:"1000", value:300, serial:bar1.serial, ownerKey:"B", barId:bar1.barId });
+    bars.push({ ...bar1, tokenIds:["001","002"] });
+
+    const bar2 = { barId: "BAR_0002", slot: "0500", serial: "500g Bar #0098" };
+    tokens.set("003", { tokenId:"003", slot:"0500", value:300, serial:bar2.serial, ownerKey:"A", barId:bar2.barId });
+    tokens.set("004", { tokenId:"004", slot:"0500", value:200, serial:bar2.serial, ownerKey:"B", barId:bar2.barId });
+    bars.push({ ...bar2, tokenIds:["003","004"] });
+
+    allocRows = [
+      { rowId: String(allocRowCounter++), ownerKey: "A", value: 300 },
+      { rowId: String(allocRowCounter++), ownerKey: "B", value: 300 }
+    ];
+    $("barSlot").value = "1000";
+    $("barSerial").value = "Serial Bar #002";
+
+    renderAll();
+    renderAllocRows();
+    setLog(`<strong>Status:</strong> Demo loaded.`);
+  }
+
+  function renderAll(){
+    cleanupBars();
+    renderLegend();
+    renderOwnerDropdowns();
+    renderTokens();
+    renderDiagram();
+    renderHoldingsTable();
+  }
+
+  function wireTopButtons(){
+    $("btnAddCustomer").addEventListener("click", addCustomer);
+    $("btnAddAllocRow").addEventListener("click", addAllocRow);
+    $("btnClearAllocRows").addEventListener("click", clearAllocRows);
+    $("btnCreateBar").addEventListener("click", createBarWithAllocations);
+    $("btnReset").addEventListener("click", ()=>resetDemo(false));
+    $("btnTransfer").addEventListener("click", transferValue);
+    $("btnResetSel").addEventListener("click", ()=>{ selected=[]; lockedSlot=null; renderAll(); setLog(`<strong>Status:</strong> Selection reset.`); });
+    $("btnAssignOwner").addEventListener("click", assignOwner);
+    $("barSlot").addEventListener("change", renderAllocSummary);
+  }
+
+  function init(){
+    wireTopButtons();
+    resetDemo(true);
+    renderAllocRows();
+  }
+  init();
+</script>
+
+</body>
+</html>
